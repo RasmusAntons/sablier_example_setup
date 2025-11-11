@@ -1,0 +1,21 @@
+services:
+  http-test:
+    image: python:3.13-slim
+    volumes:
+      - .:/app:ro
+    networks:
+      - nginx-net
+    entrypoint: ["python", "/app/server.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "'import urllib.request; urllib.request.urlopen(\"http://localhost:8082\").read()'"]
+      interval: 2s
+      timeout: 1s
+      retries: 5
+    labels:
+      - sablier.enable=true
+      - sablier.group=http_test
+
+networks:
+  nginx-net:
+    name: nginx-net
+    external: true
