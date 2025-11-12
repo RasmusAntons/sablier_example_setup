@@ -1,29 +1,16 @@
-FROM golang:1.25 AS sablier-proxywasm-builder
-
-ARG SABLIER_PROXYWASM_VERSION=1.0.2
-
-ADD https://github.com/sablierapp/sablier-proxywasm-plugin/archive/refs/tags/v${SABLIER_PROXYWASM_VERSION}.tar.gz /tmp/sablier-proxywasm-plugin-${SABLIER_PROXYWASM_VERSION}.tar.gz
-WORKDIR /tmp
-RUN set -x \
-    && tar -xf sablier-proxywasm-plugin-${SABLIER_PROXYWASM_VERSION}.tar.gz \
-    && mkdir -p /go/src/sablier/plugins \
-    && cp -r sablier-proxywasm-plugin-${SABLIER_PROXYWASM_VERSION} /go/src/sablier/plugins/proxyasm \
-    && cd /go/src/sablier/plugins/proxyasm \
-    && go mod download \
-    && make build
-
-
 FROM debian:trixie-slim
 
 ARG NGINX_VERSION=1.29.3
 ARG WASMTIME_VERSION=26.0.1
 ARG WASMX_VERSION=prerelease-0.6.0
+ARG SABLIER_PROXYWASM_VERSION=1.1.0
 
 WORKDIR /tmp
 
-ADD https://nginx.org/download/nginx-1.29.3.tar.gz \
+ADD https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz \
     https://github.com/bytecodealliance/wasmtime/releases/download/v${WASMTIME_VERSION}/wasmtime-v${WASMTIME_VERSION}-x86_64-linux-c-api.tar.xz \
     https://github.com/Kong/ngx_wasm_module/releases/download/${WASMX_VERSION}/ngx_wasmx_module-${WASMX_VERSION}.tar.gz \
+    https://github.com/sablierapp/sablier-proxywasm-plugin/releases/download/v${SABLIER_PROXYWASM_VERSION}/sablier-proxywasm-plugin.wasm \
     .
 
 RUN set -x \
@@ -58,10 +45,9 @@ RUN set -x \
     && make install \
     && ln -sf /dev/stdout /var/log/nginx/access.log && ln -sf /dev/stderr /var/log/nginx/error.log \
     && mkdir -p /etc/nginx/wasm \
+    && mv /tmp/sablier-proxywasm-plugin.wasm /etc/nginx/wasm \
     && apt-get remove --purge --auto-remove -y gnupg1 build-essential libpcre2-dev libssl-dev zlib1g-dev \
     && rm -rf /tmp/*
-
-COPY --from=sablier-proxywasm-builder /go/src/sablier/plugins/proxyasm/sablierproxywasm.wasm /etc/nginx/wasm/
 
 WORKDIR /
 
